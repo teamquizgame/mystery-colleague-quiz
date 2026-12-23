@@ -2,23 +2,36 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
-  <title>Play — Mystery Colleague Quiz</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Play — Three Clues</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&family=Space+Grotesk:wght@700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="css/base.css" />
   <link rel="stylesheet" href="css/play.css" />
 </head>
-<body class="play-body">
+<body class="studio-bg play-body">
   <header class="play-topbar">
-    <div class="play-brand">Mystery Colleague</div>
+    <a href="index.html" class="brand-lockup play-brand">
+      <span class="brand-dots" aria-hidden="true">
+        <span class="brand-dot d1"></span>
+        <span class="brand-dot d2"></span>
+        <span class="brand-dot d3"></span>
+      </span>
+      Three Clues
+    </a>
     <div id="play-identity" class="play-identity hidden">
       <span id="identity-name"></span>
-      <span id="identity-code" class="badge badge-primary"></span>
+      <span id="identity-code" class="badge badge-accent"></span>
     </div>
   </header>
 
   <main class="play-main">
-    <div id="play-root" class="card play-card animate-in">
-      <p class="muted" style="text-align:center; margin:0;">Loading...</p>
+    <div id="play-root" class="play-card animate-in">
+      <div class="loader-box">
+        <div class="clue-dots-loader" aria-hidden="true"><span></span><span></span><span></span></div>
+        <p class="muted" style="margin:0;">Connecting to game...</p>
+      </div>
     </div>
   </main>
 

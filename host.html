@@ -3,24 +3,37 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Host — Mystery Colleague Quiz</title>
+  <title>Host Stage — Three Clues</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&family=Space+Grotesk:wght@700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="css/base.css" />
   <link rel="stylesheet" href="css/host.css" />
 </head>
-<body class="host-body">
+<body class="studio-bg host-body">
   <header class="host-topbar">
     <div class="host-brand">
-      <a href="index.html" style="color:inherit; text-decoration:none;">Mystery Colleague</a>
-      <span class="badge badge-primary">Host</span>
+      <a href="index.html" class="brand-lockup" style="color:#ffffff;">
+        <span class="brand-dots" aria-hidden="true">
+          <span class="brand-dot d1"></span>
+          <span class="brand-dot d2"></span>
+          <span class="brand-dot d3"></span>
+        </span>
+        Three Clues
+      </a>
+      <span class="badge badge-accent">Host</span>
     </div>
     <div id="host-topbar-meta" class="host-topbar-meta">
-      <a href="admin.html" class="btn btn-sm btn-secondary" style="background:#1e293b; color:#e2e8f0; border-color:#334155;">Manage Quizzes</a>
+      <a href="admin.html" class="btn btn-sm btn-studio-secondary">Manage Quizzes</a>
     </div>
   </header>
 
   <main id="host-stage" class="host-stage">
     <div class="card setup-card">
-      <p class="muted" style="margin:0;">Loading host console...</p>
+      <div class="loader-box">
+        <div class="clue-dots-loader" aria-hidden="true"><span></span><span></span><span></span></div>
+        <p class="muted" style="margin:0;">Loading host stage...</p>
+      </div>
     </div>
   </main>
 

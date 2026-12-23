@@ -3,45 +3,61 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Mystery Colleague Quiz</title>
+  <title>Three Clues — The Mystery Person Quiz</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&family=Space+Grotesk:wght@700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="css/base.css" />
 </head>
-<body>
+<body class="studio-bg">
   <main class="landing-wrap">
     <header class="landing-header animate-in">
-      <span class="badge badge-primary" style="margin-bottom: 14px;">Team Quiz Platform</span>
-      <h1>Mystery Colleague</h1>
-      <p>Identify your mystery colleague in up to three clues. Faster guesses earn more points — play live across phones, laptops, and the big screen.</p>
+      <div class="landing-logo-pill">
+        <span class="brand-dots" aria-hidden="true">
+          <span class="brand-dot d1"></span>
+          <span class="brand-dot d2"></span>
+          <span class="brand-dot d3"></span>
+        </span>
+        Live Multiplayer Quiz
+      </div>
+      <h1>Three Clues</h1>
+      <p>Guess the mystery person in up to three clues. Fewer clues mean bigger points — built for friends, families, clubs, and teams.</p>
     </header>
 
     <section class="landing-grid animate-in">
-      <article class="card role-card">
+      <article class="role-card">
         <div>
-          <div class="role-icon" style="background: var(--primary-soft); color: var(--primary);">&#128241;</div>
+          <div class="role-icon" style="background: rgba(99, 102, 241, 0.2); color: #a5b4fc;">&#128241;</div>
           <h2>Join a Game</h2>
-          <p>Enter a game code on your phone or laptop and submit your guesses live.</p>
+          <p>Enter the 5-letter game code on your phone or laptop and lock in your guesses live.</p>
         </div>
-        <a href="play.html" class="btn btn-primary btn-block">Play as Participant</a>
+        <a href="play.html" class="btn btn-primary btn-block">Play Now</a>
       </article>
 
-      <article class="card role-card">
+      <article class="role-card">
         <div>
-          <div class="role-icon" style="background: var(--accent-soft); color: var(--accent);">&#128250;</div>
-          <h2>Host a Session</h2>
-          <p>Project clues on a TV or shared screen, control timers, and present final results.</p>
+          <div class="role-icon" style="background: rgba(6, 182, 212, 0.2); color: #67e8f9;">&#128250;</div>
+          <h2>Host on Big Screen</h2>
+          <p>Project clues on a TV or laptop, control timers, reveal answers, and present the podium.</p>
         </div>
-        <a href="host.html" class="btn btn-accent btn-block">Open Host Screen</a>
+        <a href="host.html" class="btn btn-accent btn-block">Open Host Stage</a>
       </article>
 
-      <article class="card role-card">
+      <article class="role-card">
         <div>
-          <div class="role-icon" style="background: #f1f5f9; color: #334155;">&#9881;&#65039;</div>
+          <div class="role-icon" style="background: rgba(245, 158, 11, 0.2); color: #fcd34d;">&#128274;</div>
           <h2>Manage Quizzes</h2>
-          <p>Create reusable team quizzes, add colleagues, upload media, and set timers.</p>
+          <p>Password-protected quiz builder for creating games, adding people, and uploading clue media.</p>
         </div>
-        <a href="admin.html" class="btn btn-secondary btn-block">Open Quiz Admin</a>
+        <a href="admin.html" class="btn btn-studio-secondary btn-block">Open Admin</a>
       </article>
     </section>
+
+    <div class="landing-steps animate-in">
+      <span class="landing-step-pill"><strong>Clue 1</strong> 5 pts</span>
+      <span class="landing-step-pill"><strong>Clue 2</strong> 3 pts</span>
+      <span class="landing-step-pill"><strong>Clue 3</strong> 1 pt</span>
+    </div>
   </main>
 </body>
 </html>
