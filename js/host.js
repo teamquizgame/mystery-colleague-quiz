@@ -1,6 +1,6 @@
 /**
- * Mystery Colleague Quiz — Host Presentation & Controller (/host.html)
- * Controls game progression, timers, QR lobby, answer reveals, and stepped results.
+ * Three Clues — Host Stage & Controller (/host.html)
+ * Controls game progression, timers, QR lobby, YouTube/media clues, reveals & podium.
  */
 (function () {
   const { client, syncServerClock, getServerNowMs } = window.AppSupabase;
@@ -14,13 +14,14 @@
     getYouTubeEmbedUrl,
     getPlayUrl,
     showToast,
+    launchConfetti,
     checkConfigOrWarn,
     computeFinalResults
   } = window.AppUtils;
 
   const stageEl = document.getElementById('host-stage');
   const topbarMetaEl = document.getElementById('host-topbar-meta');
-  const HOST_SESSION_KEY = 'mcq_active_host_session_id';
+  const HOST_SESSION_KEY = 'three_clues_host_session_id';
 
   const state = {
     quizzes: [],
@@ -34,14 +35,14 @@
     channel: null,
     timerInterval: null,
     expiringLock: false,
-    busy: false
+    busy: false,
+    lastConfettiStep: -1
   };
 
   async function init() {
     if (!checkConfigOrWarn(stageEl)) return;
     await syncServerClock();
 
-    // Resume active host session if page was refreshed
     const params = new URLSearchParams(window.location.search);
     const resumeId = params.get('session') || sessionStorage.getItem(HOST_SESSION_KEY);
     if (resumeId) {
@@ -72,6 +73,7 @@
     stopTimerLoop();
     unsubscribeRealtime();
     state.session = null;
+    state.lastConfettiStep = -1;
     sessionStorage.removeItem(HOST_SESSION_KEY);
     updateTopbar();
 
@@ -98,7 +100,7 @@
       stageEl.innerHTML = `
         <div class="card setup-card animate-in">
           <h1>No Quizzes Found</h1>
-          <p class="muted">Create your first team quiz in the Admin panel (or run <code>supabase/seed.sql</code> for the sample quiz).</p>
+          <p class="muted">Create your first quiz in the Admin panel (or run <code>supabase/seed.sql</code> for the sample game).</p>
           <a href="admin.html" class="btn btn-primary btn-lg">Open Quiz Admin</a>
         </div>
       `;
@@ -113,8 +115,8 @@
 
     stageEl.innerHTML = `
       <div class="card setup-card animate-in">
-        <h1>Host a Quiz Session</h1>
-        <p class="muted" style="margin-bottom:24px;">Choose a quiz to generate a fresh join code and QR code for your team.</p>
+        <h1>Host a Game</h1>
+        <p class="muted" style="margin-bottom:24px;">Pick a quiz to generate a fresh 5-letter code and QR code for your players.</p>
 
         <div class="field">
           <label for="quiz-select" style="color:#e2e8f0;">Select Quiz</label>
@@ -122,14 +124,14 @@
             ${state.quizzes
               .map(
                 q =>
-                  `<option value="${escapeHtml(q.id)}" ${q.id === selected.id ? 'selected' : ''}>${escapeHtml(q.title)} (${(q.people || []).length} colleagues)</option>`
+                  `<option value="${escapeHtml(q.id)}" ${q.id === selected.id ? 'selected' : ''}>${escapeHtml(q.title)} (${formatPlural((q.people || []).length, 'person', 'people')})</option>`
               )
               .join('')}
           </select>
         </div>
 
         <div class="quiz-summary-box">
-          <div style="font-weight:700; font-size:1.05rem; margin-bottom:6px;">${escapeHtml(selected.title)}</div>
+          <div style="font-weight:800; font-size:1.08rem; margin-bottom:6px; color:#ffffff;">${escapeHtml(selected.title)}</div>
           ${selected.description ? `<p class="muted small" style="margin-bottom:10px;">${escapeHtml(selected.description)}</p>` : ''}
           <div class="small" style="display:flex; flex-wrap:wrap; gap:14px; color:#cbd5e1;">
             <span><strong>Rounds:</strong> ${peopleCount}</span>
@@ -147,7 +149,7 @@
         </div>
 
         <button id="create-session-btn" class="btn btn-primary btn-lg btn-block" ${canStart ? '' : 'disabled'}>
-          Create Game Session
+          Create Game Lobby
         </button>
       </div>
     `;
@@ -166,7 +168,7 @@
     const btn = document.getElementById('create-session-btn');
     if (btn) {
       btn.disabled = true;
-      btn.textContent = 'Creating Session...';
+      btn.textContent = 'Creating Lobby...';
     }
 
     try {
@@ -189,7 +191,6 @@
         ? shuffleArray(people.map(p => p.id))
         : people.map(p => p.id);
 
-      // Generate unique join code (retry up to 5 times on collision)
       let session = null;
       for (let attempt = 0; attempt < 5; attempt++) {
         const joinCode = generateJoinCode(5);
@@ -271,13 +272,11 @@
 
   function updateTopbar() {
     if (!state.session) {
-      topbarMetaEl.innerHTML = `
-        <a href="admin.html" class="btn btn-sm btn-secondary" style="background:#1e293b; color:#e2e8f0; border-color:#334155;">Manage Quizzes</a>
-      `;
+      topbarMetaEl.innerHTML = `<a href="admin.html" class="btn btn-sm btn-studio-secondary">Manage Quizzes</a>`;
       return;
     }
     topbarMetaEl.innerHTML = `
-      <span class="join-pill">Join Code: <strong>${escapeHtml(state.session.join_code)}</strong></span>
+      <span class="join-pill">Code: <strong>${escapeHtml(state.session.join_code)}</strong></span>
       <span class="join-pill">${formatPlural(state.players.length, 'Player')}</span>
     `;
   }
@@ -370,16 +369,13 @@
     }
   }
 
-  // --------------------------------------------------------------------------
-  // 1. LOBBY VIEW
-  // --------------------------------------------------------------------------
   function renderLobbyView() {
     const playUrl = getPlayUrl(state.session.join_code);
 
     stageEl.innerHTML = `
       <div class="lobby-grid animate-in">
         <section class="card lobby-join-panel">
-          <span class="badge badge-primary">Join on your phone</span>
+          <span class="badge badge-accent">Scan or Enter Code</span>
           <div class="join-code-display">${escapeHtml(state.session.join_code)}</div>
           <div id="lobby-qr" class="qr-box"></div>
           <div class="join-url-text">${escapeHtml(playUrl)}</div>
@@ -389,7 +385,7 @@
           <div>
             <div class="lobby-players-header">
               <div>
-                <h1 style="margin-bottom:4px; font-size:1.85rem;">${escapeHtml(state.quiz.title)}</h1>
+                <h1 style="margin-bottom:4px; font-size:1.9rem;">${escapeHtml(state.quiz.title)}</h1>
                 <p class="muted" style="margin-bottom:0;">
                   ${formatPlural(state.session.round_order.length, 'round')} &middot;
                   Points: ${state.quiz.points_clue_1} / ${state.quiz.points_clue_2} / ${state.quiz.points_clue_3}
@@ -401,7 +397,7 @@
             <div class="player-chips">
               ${
                 state.players.length === 0
-                  ? '<p class="muted" style="font-size:1.1rem;">Waiting for players to scan the QR code or enter the join code...</p>'
+                  ? '<p class="muted" style="font-size:1.08rem;">Waiting for players to scan the QR code or enter the join code...</p>'
                   : state.players
                       .map(p => `<div class="player-chip">${escapeHtml(p.name)}</div>`)
                       .join('')
@@ -410,8 +406,8 @@
           </div>
 
           <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap;">
-            <button id="cancel-session-btn" class="btn btn-secondary" style="background:#0f172a; color:#cbd5e1; border-color:#334155;">
-              Cancel Session
+            <button id="cancel-session-btn" class="btn btn-studio-secondary">
+              Cancel Lobby
             </button>
             <button id="start-game-btn" class="btn btn-primary btn-lg" ${state.players.length === 0 ? 'disabled' : ''}>
               Start Game &rarr;
@@ -421,7 +417,6 @@
       </div>
     `;
 
-    // Render crisp SVG QR code
     const qrContainer = document.getElementById('lobby-qr');
     if (window.qrcode && qrContainer) {
       const qr = window.qrcode(0, 'M');
@@ -432,10 +427,7 @@
       qrContainer.innerHTML = '<span style="color:#0f172a; font-size:0.85rem;">QR unavailable offline</span>';
     }
 
-    document.getElementById('start-game-btn').addEventListener('click', () => {
-      startClue(0, 1);
-    });
-
+    document.getElementById('start-game-btn').addEventListener('click', () => startClue(0, 1));
     document.getElementById('cancel-session-btn').addEventListener('click', async () => {
       if (!confirm('Cancel this lobby and return to quiz selection?')) return;
       await client.from('sessions').update({ status: 'ended' }).eq('id', state.session.id);
@@ -443,28 +435,20 @@
     });
   }
 
-  // --------------------------------------------------------------------------
-  // 2. GAMEPLAY VIEW (CLUE ACTIVE / EXPIRED)
-  // --------------------------------------------------------------------------
   function getCurrentClueCounts() {
     const roundIdx = state.session.current_round_index;
     const clueNum = state.session.current_clue_number;
     const roundAnswers = state.answers.filter(a => a.round_index === roundIdx);
 
-    // Players who already answered correctly on an EARLIER clue in this round are not eligible for this clue
     const solvedBeforeThisClue = new Set(
-      roundAnswers
-        .filter(a => a.is_correct && a.clue_number < clueNum)
-        .map(a => a.player_id)
+      roundAnswers.filter(a => a.is_correct && a.clue_number < clueNum).map(a => a.player_id)
     );
 
     const eligiblePlayers = state.players.filter(p => !solvedBeforeThisClue.has(p.id));
     const eligibleIds = new Set(eligiblePlayers.map(p => p.id));
 
     const submittedThisClue = new Set(
-      roundAnswers
-        .filter(a => a.clue_number === clueNum && eligibleIds.has(a.player_id))
-        .map(a => a.player_id)
+      roundAnswers.filter(a => a.clue_number === clueNum && eligibleIds.has(a.player_id)).map(a => a.player_id)
     );
 
     const solvedAnyThisRound = new Set(
@@ -482,7 +466,7 @@
   function renderClueMedia(clue) {
     if (!clue) return '';
     if (clue.clue_type === 'colour') {
-      const hex = clue.colour_hex || '#4f46e5';
+      const hex = clue.colour_hex || '#6366f1';
       const contrast = getContrastTextColor(hex);
       return `
         <div class="clue-media-wrap">
@@ -543,19 +527,15 @@
     const isExpired = s.status === 'clue_expired';
     const counts = getCurrentClueCounts();
     const ptsForClue =
-      clueNum === 1
-        ? state.quiz.points_clue_1
-        : clueNum === 2
-        ? state.quiz.points_clue_2
-        : state.quiz.points_clue_3;
+      clueNum === 1 ? state.quiz.points_clue_1 : clueNum === 2 ? state.quiz.points_clue_2 : state.quiz.points_clue_3;
 
     let bannerHtml = '';
     if (counts.allPlayersSolvedRound) {
-      bannerHtml = `<div id="host-status-banner" class="host-banner host-banner-success">Everyone has identified the mystery colleague! Ready to reveal the answer.</div>`;
+      bannerHtml = `<div id="host-status-banner" class="host-banner host-banner-success animate-pop">Everyone has identified the mystery person! Ready to reveal the answer.</div>`;
     } else if (counts.allAnswered) {
-      bannerHtml = `<div id="host-status-banner" class="host-banner host-banner-success">All eligible players have submitted! You can advance immediately.</div>`;
+      bannerHtml = `<div id="host-status-banner" class="host-banner host-banner-success animate-pop">All eligible players have submitted! You can advance immediately.</div>`;
     } else if (isExpired) {
-      bannerHtml = `<div id="host-status-banner" class="host-banner host-banner-warning">Time has expired! Advance to the next step when ready.</div>`;
+      bannerHtml = `<div id="host-status-banner" class="host-banner host-banner-warning">Time has expired! Advance when ready.</div>`;
     } else if (isPaused) {
       bannerHtml = `<div id="host-status-banner" class="host-banner host-banner-info">Timer is paused. Players cannot submit until you resume.</div>`;
     } else {
@@ -592,10 +572,10 @@
           <div class="host-controls-group">
             ${
               !isExpired
-                ? `<button id="pause-resume-btn" class="btn btn-secondary" style="background:#0f172a; color:#f8fafc; border-color:#475569;">
+                ? `<button id="pause-resume-btn" class="btn btn-studio-secondary">
                     ${isPaused ? 'Resume Timer' : 'Pause Timer'}
                   </button>
-                  <button id="skip-timer-btn" class="btn btn-secondary" style="background:#0f172a; color:#f8fafc; border-color:#475569;">
+                  <button id="skip-timer-btn" class="btn btn-studio-secondary">
                     Skip Timer
                   </button>`
                 : ''
@@ -611,7 +591,7 @@
                 ? `<button id="next-clue-btn" class="btn btn-primary btn-lg">Start Clue ${clueNum + 1} &rarr;</button>`
                 : ''
             }
-            <button id="reveal-answer-btn" class="btn ${clueNum === 3 || counts.allPlayersSolvedRound ? 'btn-primary btn-lg' : 'btn-accent'}">
+            <button id="reveal-answer-btn" class="btn ${clueNum === 3 || counts.allPlayersSolvedRound ? 'btn-gold btn-lg' : 'btn-accent'}">
               Reveal Answer
             </button>
           </div>
@@ -620,23 +600,15 @@
     `;
 
     const pauseBtn = document.getElementById('pause-resume-btn');
-    if (pauseBtn) {
-      pauseBtn.addEventListener('click', isPaused ? handleResumeTimer : handlePauseTimer);
-    }
+    if (pauseBtn) pauseBtn.addEventListener('click', isPaused ? handleResumeTimer : handlePauseTimer);
     const skipBtn = document.getElementById('skip-timer-btn');
-    if (skipBtn) {
-      skipBtn.addEventListener('click', handleSkipTimer);
-    }
+    if (skipBtn) skipBtn.addEventListener('click', handleSkipTimer);
     const nextClueBtn = document.getElementById('next-clue-btn');
-    if (nextClueBtn) {
-      nextClueBtn.addEventListener('click', () => startClue(roundIdx, clueNum + 1));
-    }
+    if (nextClueBtn) nextClueBtn.addEventListener('click', () => startClue(roundIdx, clueNum + 1));
     document.getElementById('reveal-answer-btn').addEventListener('click', handleRevealAnswer);
     document.getElementById('end-game-btn').addEventListener('click', handleEndGame);
 
-    if (!isExpired) {
-      startTimerLoop();
-    }
+    if (!isExpired) startTimerLoop();
   }
 
   function updateLiveCountersOnly() {
@@ -649,10 +621,10 @@
     const bannerEl = document.getElementById('host-status-banner');
     if (bannerEl) {
       if (counts.allPlayersSolvedRound) {
-        bannerEl.className = 'host-banner host-banner-success';
-        bannerEl.textContent = 'Everyone has identified the mystery colleague! Ready to reveal the answer.';
+        bannerEl.className = 'host-banner host-banner-success animate-pop';
+        bannerEl.textContent = 'Everyone has identified the mystery person! Ready to reveal the answer.';
       } else if (counts.allAnswered) {
-        bannerEl.className = 'host-banner host-banner-success';
+        bannerEl.className = 'host-banner host-banner-success animate-pop';
         bannerEl.textContent = 'All eligible players have submitted! You can advance immediately.';
       }
     }
@@ -681,13 +653,9 @@
       if (circleEl) {
         circleEl.textContent = formatSeconds(remainingMs);
         circleEl.classList.remove('warning', 'danger', 'paused');
-        if (isPaused) {
-          circleEl.classList.add('paused');
-        } else if (remainingMs <= 5000) {
-          circleEl.classList.add('danger');
-        } else if (remainingMs <= 10000) {
-          circleEl.classList.add('warning');
-        }
+        if (isPaused) circleEl.classList.add('paused');
+        else if (remainingMs <= 5000) circleEl.classList.add('danger');
+        else if (remainingMs <= 10000) circleEl.classList.add('warning');
       }
 
       if (!isPaused && s.timer_ends_at && remainingMs <= 0 && !state.expiringLock) {
@@ -759,14 +727,10 @@
     const remainingMs = Math.max(1000, new Date(s.timer_ends_at).getTime() - getServerNowMs());
     const { data, error } = await client
       .from('sessions')
-      .update({
-        timer_ends_at: null,
-        timer_paused_remaining_ms: Math.round(remainingMs)
-      })
+      .update({ timer_ends_at: null, timer_paused_remaining_ms: Math.round(remainingMs) })
       .eq('id', s.id)
       .select('*')
       .single();
-
     if (!error && data) {
       state.session = data;
       renderSessionView();
@@ -780,14 +744,10 @@
     const endsAt = new Date(getServerNowMs() + s.timer_paused_remaining_ms).toISOString();
     const { data, error } = await client
       .from('sessions')
-      .update({
-        timer_ends_at: endsAt,
-        timer_paused_remaining_ms: null
-      })
+      .update({ timer_ends_at: endsAt, timer_paused_remaining_ms: null })
       .eq('id', s.id)
       .select('*')
       .single();
-
     if (!error && data) {
       state.session = data;
       renderSessionView();
@@ -797,15 +757,10 @@
   async function handleSkipTimer() {
     const { data, error } = await client
       .from('sessions')
-      .update({
-        status: 'clue_expired',
-        timer_ends_at: null,
-        timer_paused_remaining_ms: null
-      })
+      .update({ status: 'clue_expired', timer_ends_at: null, timer_paused_remaining_ms: null })
       .eq('id', state.session.id)
       .select('*')
       .single();
-
     if (!error && data) {
       state.session = data;
       renderSessionView();
@@ -815,15 +770,10 @@
   async function handleRevealAnswer() {
     const { data, error } = await client
       .from('sessions')
-      .update({
-        status: 'round_reveal',
-        timer_ends_at: null,
-        timer_paused_remaining_ms: null
-      })
+      .update({ status: 'round_reveal', timer_ends_at: null, timer_paused_remaining_ms: null })
       .eq('id', state.session.id)
       .select('*')
       .single();
-
     if (!error && data) {
       state.session = data;
       renderSessionView();
@@ -831,28 +781,19 @@
   }
 
   async function handleEndGame() {
-    if (!confirm('End the quiz now and go to the final results presentation?')) return;
+    if (!confirm('End the game now and go to the final results presentation?')) return;
     const { data, error } = await client
       .from('sessions')
-      .update({
-        status: 'results',
-        results_step: 0,
-        timer_ends_at: null,
-        timer_paused_remaining_ms: null
-      })
+      .update({ status: 'results', results_step: 0, timer_ends_at: null, timer_paused_remaining_ms: null })
       .eq('id', state.session.id)
       .select('*')
       .single();
-
     if (!error && data) {
       state.session = data;
       renderSessionView();
     }
   }
 
-  // --------------------------------------------------------------------------
-  // 3. ANSWER REVEAL VIEW
-  // --------------------------------------------------------------------------
   function renderRevealView() {
     const s = state.session;
     const roundIdx = s.current_round_index;
@@ -863,7 +804,6 @@
       .filter(c => c.person_id === personId)
       .sort((a, b) => a.clue_number - b.clue_number);
 
-    // Compute per-clue solve stats for this round
     const roundAnswers = state.answers.filter(a => a.round_index === roundIdx && a.is_correct);
     const solvedMap = new Map();
     roundAnswers.forEach(a => {
@@ -878,18 +818,13 @@
     const missed = Math.max(0, state.players.length - solvedMap.size);
 
     const initials = person
-      ? person.name
-          .split(/\s+/)
-          .map(w => w[0])
-          .slice(0, 2)
-          .join('')
-          .toUpperCase()
+      ? person.name.split(/\s+/).map(w => w[0]).slice(0, 2).join('').toUpperCase()
       : '?';
 
     const isLastRound = roundIdx + 1 >= totalRounds;
 
     stageEl.innerHTML = `
-      <div class="animate-in">
+      <div class="animate-pop">
         <div class="card reveal-card">
           <div style="margin-bottom:18px;">
             <span class="big-badge big-badge-round">Round ${roundIdx + 1} of ${totalRounds} &mdash; Answer Reveal</span>
@@ -902,7 +837,7 @@
                 : `<div class="reveal-avatar-fallback">${escapeHtml(initials)}</div>`
             }
             <div>
-              <div class="muted small" style="text-transform:uppercase; letter-spacing:0.08em; font-weight:700;">The Mystery Colleague Is</div>
+              <div class="muted small" style="text-transform:uppercase; letter-spacing:0.08em; font-weight:700;">The Mystery Person Is</div>
               <h1 class="reveal-name">${escapeHtml(person ? person.name : 'Unknown')}</h1>
               ${person && person.bio_fact ? `<p class="reveal-bio">${escapeHtml(person.bio_fact)}</p>` : ''}
             </div>
@@ -916,7 +851,7 @@
                 <div class="reveal-clue-item">
                   <div class="reveal-clue-item-head">
                     <span class="badge badge-primary">Clue ${c.clue_number}</span>
-                    <span class="badge badge-neutral">${escapeHtml(c.clue_type)}</span>
+                    <span class="badge badge-accent">${escapeHtml(c.clue_type)}</span>
                     ${
                       c.clue_type === 'colour' && c.colour_hex
                         ? `<span style="display:inline-block; width:18px; height:18px; border-radius:4px; background:${escapeHtml(c.colour_hex)}; border:1px solid rgba(255,255,255,0.3);"></span>`
@@ -933,7 +868,7 @@
 
             <div>
               <div class="muted small" style="text-transform:uppercase; letter-spacing:0.08em; font-weight:700; margin-bottom:12px;">
-                How the Team Did
+                Round Breakdown
               </div>
               <div class="reveal-stats-grid">
                 <div class="reveal-stat-tile">
@@ -961,7 +896,7 @@
           <button id="end-game-btn" class="btn btn-ghost" style="color:#fca5a5;">End Game Early</button>
           ${
             isLastRound
-              ? `<button id="start-results-btn" class="btn btn-primary btn-lg">Start Results Presentation &rarr;</button>`
+              ? `<button id="start-results-btn" class="btn btn-gold btn-lg">Start Results Presentation &rarr;</button>`
               : `<button id="next-round-btn" class="btn btn-primary btn-lg">Start Round ${roundIdx + 2} &rarr;</button>`
           }
         </div>
@@ -970,9 +905,7 @@
 
     document.getElementById('end-game-btn').addEventListener('click', handleEndGame);
     const nextRoundBtn = document.getElementById('next-round-btn');
-    if (nextRoundBtn) {
-      nextRoundBtn.addEventListener('click', () => startClue(roundIdx + 1, 1));
-    }
+    if (nextRoundBtn) nextRoundBtn.addEventListener('click', () => startClue(roundIdx + 1, 1));
     const startResultsBtn = document.getElementById('start-results-btn');
     if (startResultsBtn) {
       startResultsBtn.addEventListener('click', async () => {
@@ -990,13 +923,10 @@
     }
   }
 
-  // --------------------------------------------------------------------------
-  // 4. STEPPED FINAL RESULTS PRESENTATION
-  // --------------------------------------------------------------------------
   function renderPodiumCard(placeLabel, medal, group, extraClass) {
     if (!group || group.length === 0) {
       return `
-        <div class="podium-spotlight ${extraClass}">
+        <div class="podium-spotlight ${extraClass} animate-pop">
           <div class="podium-medal">${medal}</div>
           <div class="podium-names" style="font-size:1.8rem; color:#94a3b8;">No ${placeLabel}</div>
           <p class="muted" style="margin:0;">Not enough distinct scores to fill this spot.</p>
@@ -1007,7 +937,7 @@
     const names = group.map(g => g.name).join(' & ');
     const pts = group[0].totalPoints;
     return `
-      <div class="podium-spotlight ${extraClass}">
+      <div class="podium-spotlight ${extraClass} animate-pop">
         <div class="podium-medal">${medal}</div>
         <div class="podium-names">${escapeHtml(names)}</div>
         <div class="podium-points">
@@ -1027,14 +957,19 @@
       roundOrder: state.session.round_order || []
     });
 
+    if (step === 3 && state.lastConfettiStep !== 3) {
+      state.lastConfettiStep = 3;
+      launchConfetti(3000);
+    }
+
     let bodyHtml = '';
     if (step === 0) {
       bodyHtml = `
         <div class="results-kicker">Final Presentation &middot; 1 of 5</div>
-        <h1 class="results-heading">Team Highlights &amp; Awards</h1>
+        <h1 class="results-heading">Game Highlights &amp; Awards</h1>
         ${
           results.awards.length === 0
-            ? '<p class="muted" style="font-size:1.2rem;">Not enough answer data was recorded to calculate team awards.</p>'
+            ? '<p class="muted" style="font-size:1.15rem;">Not enough answer data was recorded to calculate awards.</p>'
             : `<div class="awards-grid">
                 ${results.awards
                   .map(
@@ -1125,10 +1060,10 @@
         </section>
 
         <div class="host-controls">
-          <button id="results-prev-btn" class="btn btn-secondary" style="background:#0f172a; color:#f8fafc; border-color:#475569;" ${step === 0 ? 'disabled' : ''}>
+          <button id="results-prev-btn" class="btn btn-studio-secondary" ${step === 0 ? 'disabled' : ''}>
             &larr; Previous
           </button>
-          <button id="results-next-btn" class="btn btn-primary btn-lg">
+          <button id="results-next-btn" class="btn ${step === 2 ? 'btn-gold' : 'btn-primary'} btn-lg">
             ${nextLabels[Math.min(step, 4)]}
           </button>
         </div>
@@ -1154,7 +1089,6 @@
       .eq('id', state.session.id)
       .select('*')
       .single();
-
     if (!error && data) {
       state.session = data;
       renderResultsView();
@@ -1166,8 +1100,8 @@
     stageEl.innerHTML = `
       <div class="card setup-card animate-in" style="text-align:center;">
         <h1>Session Complete</h1>
-        <p class="muted" style="margin-bottom:24px;">Thanks for playing! All scores and answers remain saved in Supabase.</p>
-        <button id="new-session-btn" class="btn btn-primary btn-lg">Host Another Quiz</button>
+        <p class="muted" style="margin-bottom:24px;">Thanks for playing Three Clues! All scores and answers remain saved in Supabase.</p>
+        <button id="new-session-btn" class="btn btn-primary btn-lg">Host Another Game</button>
       </div>
     `;
     document.getElementById('new-session-btn').addEventListener('click', loadSetupView);

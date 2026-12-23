@@ -1,5 +1,5 @@
 /**
- * Mystery Colleague Quiz — Player Controller (/play.html)
+ * Three Clues — Player Controller (/play.html)
  * Minimal, mobile-first answer controller with Realtime sync & seamless reconnect.
  */
 (function () {
@@ -16,15 +16,15 @@
   const identityNameEl = document.getElementById('identity-name');
   const identityCodeEl = document.getElementById('identity-code');
 
-  const STORAGE_PREFIX = 'mcq_player_session_';
-  const LAST_CODE_KEY = 'mcq_last_join_code';
+  const STORAGE_PREFIX = 'three_clues_player_';
+  const LAST_CODE_KEY = 'three_clues_last_code';
 
   const state = {
     session: null,
     quiz: null,
     player: null,
-    people: [],       // Alphabetically sorted list of all people in the quiz
-    myAnswers: [],    // All answers submitted by this player in this session
+    people: [],
+    myAnswers: [],
     channel: null,
     timerInterval: null,
     submitting: false,
@@ -47,7 +47,7 @@
       localStorage.setItem(STORAGE_PREFIX + code, JSON.stringify(data));
       localStorage.setItem(LAST_CODE_KEY, code);
     } catch {
-      // Ignore storage quota errors in private browsing
+      // Ignore private mode storage errors
     }
   }
 
@@ -124,9 +124,9 @@
 
     root.innerHTML = `
       <div class="animate-in">
-        <h1 class="play-title">Join Quiz</h1>
-        <p class="play-subtitle">Enter your name and the game code shown on the main screen.</p>
-        ${errorMsg ? `<div class="form-error">${escapeHtml(errorMsg)}</div>` : ''}
+        <h1 class="play-title">Join Game</h1>
+        <p class="play-subtitle">Enter your name and the 5-letter code on the main screen.</p>
+        ${errorMsg ? `<div class="form-error animate-shake">${escapeHtml(errorMsg)}</div>` : ''}
         <form id="join-form" autocomplete="off">
           <div class="field">
             <label for="player-name">Your Name</label>
@@ -179,7 +179,6 @@
     btn.textContent = 'Joining...';
 
     try {
-      // 1. Find session
       const { data: session, error: sErr } = await client
         .from('sessions')
         .select('*')
@@ -188,7 +187,7 @@
 
       if (sErr) throw sErr;
       if (!session) {
-        renderJoinScreen(joinCode, 'Game code not found. Please check the code on the host screen.');
+        renderJoinScreen(joinCode, 'Game code not found. Double-check the code on the host screen.');
         return;
       }
 
@@ -197,35 +196,26 @@
         return;
       }
 
-      // 2. Check if this device already joined this session
       const saved = getSavedPlayer(joinCode);
       if (saved && saved.playerId && saved.reconnectToken) {
         const reconnected = await tryReconnect(joinCode, saved);
         if (reconnected) return;
       }
 
-      // 3. Block late joining once the game has started
       if (session.status !== 'lobby') {
-        renderJoinScreen(
-          joinCode,
-          'This game has already started. Late joining is not allowed.'
-        );
+        renderJoinScreen(joinCode, 'This game has already started. Late joining is not allowed.');
         return;
       }
 
-      // 4. Insert new player record
       const { data: player, error: pErr } = await client
         .from('players')
-        .insert({
-          session_id: session.id,
-          name
-        })
+        .insert({ session_id: session.id, name })
         .select('*')
         .single();
 
       if (pErr) {
         if (pErr.code === '23505') {
-          renderJoinScreen(joinCode, 'That name is already taken in this session. Please choose another name.');
+          renderJoinScreen(joinCode, 'That name is already taken in this game. Pick another name.');
           return;
         }
         renderJoinScreen(joinCode, pErr.message || 'Could not join game.');
@@ -251,12 +241,10 @@
     state.player = player;
     state.lastRenderedKey = '';
 
-    // Update top bar identity
     identityNameEl.textContent = player.name;
     identityCodeEl.textContent = session.join_code;
     identityEl.classList.remove('hidden');
 
-    // Load quiz metadata, people list (for dropdown), and this player's existing answers
     const [quizRes, peopleRes, answersRes] = await Promise.all([
       client.from('quizzes').select('*').eq('id', session.quiz_id).single(),
       client.from('people').select('id, name').eq('quiz_id', session.quiz_id),
@@ -272,11 +260,9 @@
     if (answersRes.error) throw answersRes.error;
 
     state.quiz = quizRes.data;
-    // Always sort alphabetically so dropdown ordering never hints at the answer
     state.people = sortPeopleAlphabetically(peopleRes.data || []);
     state.myAnswers = answersRes.data || [];
 
-    // Touch last_seen_at silently
     client
       .from('players')
       .update({ last_seen_at: new Date().toISOString() })
@@ -383,7 +369,6 @@
     const currentClueAnswer = roundAnswers.find(a => a.clue_number === clueNum);
     const isPaused = session.timer_paused_remaining_ms !== null && session.timer_paused_remaining_ms !== undefined;
 
-    // Determine effective expired state
     let isExpired = session.status === 'clue_expired' || state.localExpired;
     if (session.status === 'clue_active' && !isPaused && session.timer_ends_at) {
       const rem = new Date(session.timer_ends_at).getTime() - getServerNowMs();
@@ -410,7 +395,6 @@
     state.lastRenderedKey = renderKey;
     stopTimerLoop();
 
-    // 1. LOBBY
     if (session.status === 'lobby') {
       root.innerHTML = `
         <div class="status-box status-waiting animate-in">
@@ -426,19 +410,18 @@
       return;
     }
 
-    // 2. FINAL RESULTS OR ENDED
     if (session.status === 'results' || session.status === 'ended') {
       const totalPts = getTotalPersonalPoints();
       root.innerHTML = `
-        <div class="status-box status-waiting animate-in">
+        <div class="status-box status-waiting animate-pop">
           <div class="status-icon">&#127942;</div>
-          <div class="status-heading">Quiz Complete!</div>
+          <div class="status-heading">Game Complete!</div>
           <p class="status-text" style="margin-bottom: 14px;">
-            Look at the main screen for the final results and leaderboard.
+            Watch the main screen for the final results and leaderboard.
           </p>
           ${
             session.status === 'ended'
-              ? `<p class="status-text" style="font-weight:700; margin-bottom:20px;">Your final score: ${totalPts} ${totalPts === 1 ? 'point' : 'points'}</p>
+              ? `<p class="status-text" style="font-weight:800; color:#67e8f9; margin-bottom:20px;">Your final score: ${totalPts} ${totalPts === 1 ? 'point' : 'points'}</p>
                  <button id="join-another-btn" type="button" class="btn btn-primary btn-block">Join Another Game</button>`
               : `<p class="muted small">Your personal total: ${totalPts} ${totalPts === 1 ? 'point' : 'points'}</p>`
           }
@@ -459,11 +442,10 @@
     const totalRounds = (session.round_order || []).length;
     const roundDisplay = roundIndex + 1;
 
-    // 3. ALREADY SOLVED THIS ROUND (stays on waiting screen for remaining clues & round reveal)
     if (correctAnswer) {
       const pts = Number(correctAnswer.points_awarded || 0);
       root.innerHTML = `
-        <div class="animate-in">
+        <div class="animate-pop">
           <div class="round-meta">
             <span class="badge badge-primary">Round ${roundDisplay} of ${totalRounds}</span>
             <span class="badge badge-success">Solved</span>
@@ -478,13 +460,12 @@
       return;
     }
 
-    // 4. ROUND REVEAL (and player did NOT get it right)
     if (session.status === 'round_reveal') {
       root.innerHTML = `
         <div class="animate-in">
           <div class="round-meta">
             <span class="badge badge-primary">Round ${roundDisplay} of ${totalRounds}</span>
-            <span class="badge badge-neutral">Reveal</span>
+            <span class="badge badge-gold">Reveal</span>
           </div>
           <div class="status-box status-neutral">
             <div class="status-icon">&#128064;</div>
@@ -496,13 +477,12 @@
       return;
     }
 
-    // 5. CLUE 3 FINISHED (either answered wrong on Clue 3 OR timer expired on Clue 3)
     if (clueNum === 3 && (currentClueAnswer || isExpired)) {
       root.innerHTML = `
-        <div class="animate-in">
+        <div class="animate-shake">
           <div class="round-meta">
             <span class="badge badge-primary">Round ${roundDisplay} of ${totalRounds}</span>
-            <span class="badge badge-neutral">Clue 3 of 3</span>
+            <span class="badge badge-accent">Clue 3 of 3</span>
           </div>
           <div class="status-box status-incorrect">
             <div class="status-icon">&times;</div>
@@ -514,10 +494,9 @@
       return;
     }
 
-    // 6. SUBMITTED INCORRECT ANSWER FOR CLUE 1 OR 2
     if (currentClueAnswer && !currentClueAnswer.is_correct) {
       root.innerHTML = `
-        <div class="animate-in">
+        <div class="animate-shake">
           <div class="round-meta">
             <span class="badge badge-primary">Round ${roundDisplay} of ${totalRounds}</span>
             <span class="badge badge-accent">Clue ${clueNum} of 3</span>
@@ -532,13 +511,12 @@
       return;
     }
 
-    // 7. TIMER EXPIRED ON CLUE 1 OR 2 WITHOUT SUBMITTING
     if (isExpired) {
       root.innerHTML = `
         <div class="animate-in">
           <div class="round-meta">
             <span class="badge badge-primary">Round ${roundDisplay} of ${totalRounds}</span>
-            <span class="badge badge-warning">Clue ${clueNum} of 3</span>
+            <span class="badge badge-gold">Clue ${clueNum} of 3</span>
           </div>
           <div class="status-box status-neutral">
             <div class="status-icon">&#9200;</div>
@@ -550,14 +528,13 @@
       return;
     }
 
-    // 8. ACTIVE QUESTION CONTROLLER (eligible to answer)
     const wrongIds = new Set(
       roundAnswers.filter(a => !a.is_correct).map(a => a.selected_person_id)
     );
     const availablePeople = state.people.filter(p => !wrongIds.has(p.id));
 
     const optionsHtml = [
-      '<option value="" disabled selected>Select a colleague...</option>',
+      '<option value="" disabled selected>Select a person...</option>',
       ...availablePeople.map(
         p => `<option value="${escapeHtml(p.id)}">${escapeHtml(p.name)}</option>`
       )
@@ -579,7 +556,7 @@
 
         <h2 class="play-title" style="margin-bottom:4px;">Clue ${clueNum} of 3</h2>
         <p class="play-subtitle" style="margin-bottom:14px;">
-          ${isPaused ? 'Timer paused by host...' : 'Watch the main screen and choose your answer.'}
+          ${isPaused ? 'Timer paused by host...' : 'Watch the main screen and lock in your guess.'}
         </p>
 
         <div class="player-timer-bar" aria-hidden="true">
@@ -588,7 +565,7 @@
 
         <form id="answer-form">
           <div class="field">
-            <label for="answer-select">Who is the mystery colleague?</label>
+            <label for="answer-select">Who is the mystery person?</label>
             <select
               id="answer-select"
               class="player-select"
@@ -689,7 +666,6 @@
         .insert({
           session_id: state.session.id,
           player_id: state.player.id,
-          // Trigger authoritatively overwrites person_id, is_correct, and points_awarded
           person_id: selectedPersonId,
           round_index: state.session.current_round_index,
           clue_number: state.session.current_clue_number,
@@ -699,7 +675,6 @@
         .single();
 
       if (error) {
-        // Duplicate submit (e.g. double-tap) -> resync cleanly
         if (error.code === '23505') {
           await refreshMyAnswers();
           renderCurrentState(true);
@@ -732,7 +707,6 @@
     renderJoinScreen('');
   }
 
-  // Resync when mobile browser wakes up from background or regains network
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible' && state.session) {
       refreshSessionAndAnswers();

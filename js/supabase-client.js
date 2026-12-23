@@ -1,6 +1,5 @@
 /**
- * Shared Supabase Client & Server Clock Synchronisation
- * Requires @supabase/supabase-js loaded via CDN and js/config.js loaded first.
+ * Three Clues — Shared Supabase Client & Server Clock Synchronisation
  */
 (function () {
   const cfg = window.APP_CONFIG || {};
@@ -21,7 +20,6 @@
     });
   }
 
-  // Offset in milliseconds: serverTime ≈ Date.now() + clockOffsetMs
   let clockOffsetMs = 0;
   let clockSynced = false;
 

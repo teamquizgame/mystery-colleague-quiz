@@ -1,18 +1,22 @@
 /**
- * Mystery Colleague Quiz — Reusable Quiz Admin Interface (/admin.html)
- * Create, edit, reorder, and delete quizzes, colleagues, clues, and uploaded media.
+ * Three Clues — Password-Protected Admin Interface (/admin.html)
+ * All writes & media upload URLs go through the `admin-api` Supabase Edge Function.
  */
 (function () {
   const { client, bucket } = window.AppSupabase;
   const { escapeHtml, getYouTubeEmbedUrl, showToast, checkConfigOrWarn } = window.AppUtils;
 
   const root = document.getElementById('admin-root');
+  const lockBtn = document.getElementById('admin-lock-btn');
+  const ADMIN_PW_STORAGE_KEY = 'three_clues_admin_pw';
 
   const state = {
+    adminPassword: '',
+    unlocked: false,
     quizzes: [],
     selectedQuizId: null,
     quiz: null,
-    people: [], // Each item has: { id?, _tempId, name, photo_url, bio_fact, sort_order, clues: [c1, c2, c3] }
+    people: [],
     deletedPersonIds: [],
     saving: false
   };
@@ -23,7 +27,7 @@
       clue_type: 'text',
       question_text: '',
       media_url: '',
-      colour_hex: '#4f46e5',
+      colour_hex: '#6366f1',
       reveal_note: ''
     };
   }
@@ -40,9 +44,117 @@
     };
   }
 
+  async function callAdminApi(payload, passwordOverride = null) {
+    const pw = passwordOverride !== null ? passwordOverride : state.adminPassword;
+    const { data, error } = await client.functions.invoke('admin-api', {
+      body: payload,
+      headers: { 'x-admin-password': pw }
+    });
+
+    if (error) {
+      let msg = error.message || 'Admin request failed.';
+      try {
+        if (error.context && typeof error.context.json === 'function') {
+          const body = await error.context.json();
+          if (body && body.error) msg = body.error;
+        }
+      } catch {
+        // Ignore parse failures
+      }
+      throw new Error(msg);
+    }
+
+    if (data && data.error) {
+      throw new Error(data.error);
+    }
+    return data;
+  }
+
   async function init() {
     if (!checkConfigOrWarn(root)) return;
-    await loadQuizList();
+
+    if (lockBtn) {
+      lockBtn.addEventListener('click', handleLock);
+    }
+
+    const savedPw = sessionStorage.getItem(ADMIN_PW_STORAGE_KEY);
+    if (savedPw) {
+      try {
+        await callAdminApi({ action: 'verify' }, savedPw);
+        state.adminPassword = savedPw;
+        state.unlocked = true;
+        if (lockBtn) lockBtn.classList.remove('hidden');
+        await loadQuizList();
+        return;
+      } catch {
+        sessionStorage.removeItem(ADMIN_PW_STORAGE_KEY);
+      }
+    }
+
+    renderLockScreen();
+  }
+
+  function handleLock() {
+    state.adminPassword = '';
+    state.unlocked = false;
+    sessionStorage.removeItem(ADMIN_PW_STORAGE_KEY);
+    if (lockBtn) lockBtn.classList.add('hidden');
+    showToast('Admin locked.', 'info');
+    renderLockScreen();
+  }
+
+  function renderLockScreen(errorMsg = '') {
+    if (lockBtn) lockBtn.classList.add('hidden');
+    root.innerHTML = `
+      <div class="admin-lock-wrap">
+        <div class="card admin-lock-card animate-in">
+          <div class="lock-badge-icon">&#128274;</div>
+          <h1 style="font-size:1.6rem; margin-bottom:6px;">Admin Access</h1>
+          <p class="muted small" style="margin-bottom:22px;">
+            Enter the admin password to create quizzes, edit people, or upload media.
+          </p>
+          ${errorMsg ? `<div class="lock-error animate-shake">${escapeHtml(errorMsg)}</div>` : ''}
+          <form id="admin-unlock-form" autocomplete="off">
+            <div class="field" style="text-align:left;">
+              <label for="admin-password-input">Admin Password</label>
+              <input
+                id="admin-password-input"
+                type="password"
+                placeholder="Enter password..."
+                required
+                autofocus
+              />
+            </div>
+            <button id="admin-unlock-btn" type="submit" class="btn btn-primary btn-block">
+              Unlock Admin
+            </button>
+          </form>
+        </div>
+      </div>
+    `;
+
+    document.getElementById('admin-unlock-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const input = document.getElementById('admin-password-input');
+      const btn = document.getElementById('admin-unlock-btn');
+      const pw = input.value;
+      if (!pw) return;
+
+      btn.disabled = true;
+      btn.textContent = 'Verifying...';
+
+      try {
+        await callAdminApi({ action: 'verify' }, pw);
+        state.adminPassword = pw;
+        state.unlocked = true;
+        sessionStorage.setItem(ADMIN_PW_STORAGE_KEY, pw);
+        if (lockBtn) lockBtn.classList.remove('hidden');
+        showToast('Admin unlocked!', 'success');
+        await loadQuizList();
+      } catch (err) {
+        renderLockScreen(err.message || 'Incorrect password or Edge Function not deployed yet.');
+      }
+    });
   }
 
   async function loadQuizList(selectId = null) {
@@ -115,7 +227,7 @@
               clue_type: found.clue_type || 'text',
               question_text: found.question_text || '',
               media_url: found.media_url || '',
-              colour_hex: found.colour_hex || '#4f46e5',
+              colour_hex: found.colour_hex || '#6366f1',
               reveal_note: found.reveal_note || ''
             }
           : createEmptyClue(num);
@@ -136,7 +248,7 @@
 
   function render() {
     root.innerHTML = `
-      <div class="admin-layout">
+      <div class="admin-layout animate-in">
         <aside class="card quiz-sidebar">
           <div class="quiz-sidebar-head">
             <h2 style="font-size:1.1rem; margin:0;">Quizzes</h2>
@@ -155,7 +267,7 @@
                     data-quiz-id="${escapeHtml(q.id)}"
                   >
                     <div class="quiz-list-title">${escapeHtml(q.title)}</div>
-                    <div class="quiz-list-meta">${(q.people || []).length} colleagues</div>
+                    <div class="quiz-list-meta">${(q.people || []).length} ${(q.people || []).length === 1 ? 'person' : 'people'}</div>
                   </button>
                 `
                     )
@@ -164,9 +276,9 @@
           </div>
         </aside>
 
-        <section>
-          <div class="security-notice">
-            <strong>Security Note (v1):</strong> This admin page uses the public Supabase anon key without authentication so small teams can get started quickly. Anyone with this URL can edit quizzes. See <code>README.md</code> for locking this down with Supabase Auth.
+        <section style="min-width:0;">
+          <div class="security-badge-bar">
+            <span>&#128274; Protected Mode Active &mdash; Changes and media uploads are verified by your Supabase Edge Function.</span>
           </div>
           ${state.quiz ? renderQuizEditor() : renderEmptyState()}
         </section>
@@ -179,9 +291,9 @@
   function renderEmptyState() {
     return `
       <div class="card" style="text-align:center; padding:48px 24px;">
-        <h2>Create Your First Team Quiz</h2>
+        <h2>Create Your First Quiz</h2>
         <p class="muted" style="max-width:460px; margin:0 auto 20px;">
-          Add colleagues, attach up to three clues each (text, image, audio, video, or colour), and reuse the quiz across any number of sessions.
+          Add people, attach three clues each (text, image, audio, video, YouTube link, or colour), and reuse the quiz across any number of games.
         </p>
         <button id="empty-new-quiz-btn" class="btn btn-primary btn-lg">+ Create Quiz</button>
       </div>
@@ -204,7 +316,7 @@
 
         <div class="field">
           <label for="quiz-title">Quiz Title</label>
-          <input id="quiz-title" type="text" value="${escapeHtml(q.title)}" placeholder="e.g. Engineering Team Quiz" />
+          <input id="quiz-title" type="text" value="${escapeHtml(q.title)}" placeholder="e.g. Friday Night Crew Quiz" />
         </div>
 
         <div class="field">
@@ -248,24 +360,24 @@
       <div class="card admin-section">
         <div class="section-header">
           <div>
-            <h2>Colleagues &amp; Rounds (${state.people.length})</h2>
+            <h2>People &amp; Rounds (${state.people.length})</h2>
             <p class="muted small" style="margin:4px 0 0;">
               Every person added here automatically becomes an option in the players' answer dropdown.
             </p>
           </div>
-          <button id="add-person-btn" type="button" class="btn btn-accent btn-sm">+ Add Colleague</button>
+          <button id="add-person-btn" type="button" class="btn btn-accent btn-sm">+ Add Person</button>
         </div>
 
         <div class="people-list">
           ${
             state.people.length === 0
-              ? '<p class="muted">No colleagues added yet. Click "+ Add Colleague" to begin.</p>'
+              ? '<p class="muted">No people added yet. Click "+ Add Person" to begin.</p>'
               : state.people.map((p, idx) => renderPersonCard(p, idx)).join('')
           }
         </div>
 
-        <div style="margin-top:24px; display:flex; justify-content:flex-end; gap:12px;">
-          <button id="add-person-bottom-btn" type="button" class="btn btn-secondary">+ Add Colleague</button>
+        <div style="margin-top:24px; display:flex; justify-content:flex-end; gap:12px; flex-wrap:wrap;">
+          <button id="add-person-bottom-btn" type="button" class="btn btn-secondary">+ Add Person</button>
           <button id="save-quiz-bottom-btn" type="button" class="btn btn-primary btn-lg" ${state.saving ? 'disabled' : ''}>
             ${state.saving ? 'Saving...' : 'Save Quiz'}
           </button>
@@ -292,30 +404,28 @@
                 ? `<img class="person-thumb" src="${escapeHtml(person.photo_url)}" alt="" />`
                 : `<div class="person-thumb-placeholder">${escapeHtml(initials || '#')}</div>`
             }
-            <div>
-              <strong>Round ${idx + 1}: ${escapeHtml(person.name || 'Unnamed Colleague')}</strong>
-            </div>
+            <strong style="word-break:break-word;">Round ${idx + 1}: ${escapeHtml(person.name || 'Unnamed Person')}</strong>
           </div>
 
           <div style="display:flex; gap:6px; align-items:center;">
             <button type="button" class="btn btn-sm btn-secondary move-up-btn" data-idx="${idx}" ${idx === 0 ? 'disabled' : ''} title="Move round up">&uarr;</button>
             <button type="button" class="btn btn-sm btn-secondary move-down-btn" data-idx="${idx}" ${idx === state.people.length - 1 ? 'disabled' : ''} title="Move round down">&darr;</button>
-            <button type="button" class="btn btn-sm btn-ghost remove-person-btn" data-idx="${idx}" style="color:var(--danger);">Remove</button>
+            <button type="button" class="btn btn-sm btn-ghost remove-person-btn" data-idx="${idx}" style="color:var(--danger-dark);">Remove</button>
           </div>
         </div>
 
         <div class="person-card-body">
           <div class="person-info-grid">
             <div class="field" style="margin-bottom:0;">
-              <label>Colleague Name *</label>
+              <label>Person's Name *</label>
               <input type="text" class="person-name-input" data-idx="${idx}" value="${escapeHtml(person.name)}" placeholder="e.g. Jamie Patel" />
             </div>
 
             <div class="field" style="margin-bottom:0;">
               <label>Profile Photo (optional, shown on reveal)</label>
               <div class="upload-row">
-                <input type="url" class="person-photo-input" data-idx="${idx}" value="${escapeHtml(person.photo_url)}" placeholder="Paste image URL or upload..." style="flex:1;" />
-                <label class="btn btn-sm btn-secondary" style="margin:0; cursor:pointer;">
+                <input type="url" class="person-photo-input" data-idx="${idx}" value="${escapeHtml(person.photo_url)}" placeholder="Paste image URL or upload..." />
+                <label class="btn btn-sm btn-secondary" style="margin:0; cursor:pointer; flex-shrink:0;">
                   Upload
                   <input type="file" accept="image/*" class="file-input-hidden upload-photo-input" data-idx="${idx}" />
                 </label>
@@ -323,7 +433,7 @@
             </div>
           </div>
 
-          <div class="field" style="margin-top:12px;">
+          <div class="field" style="margin-top:14px;">
             <label>Reveal Fun Fact / Bio (optional)</label>
             <input type="text" class="person-bio-input" data-idx="${idx}" value="${escapeHtml(person.bio_fact)}" placeholder="Shown when the mystery person is revealed..." />
           </div>
@@ -343,10 +453,10 @@
     if (clue.clue_type === 'colour') {
       extraFieldHtml = `
         <div>
-          <label class="small" style="font-weight:600; display:block; margin-bottom:4px;">Colour Value</label>
+          <label class="small" style="font-weight:700; display:block; margin-bottom:4px;">Colour Value</label>
           <div class="colour-picker-row">
-            <input type="color" class="clue-colour-picker" data-pidx="${pIdx}" data-cidx="${cIdx}" value="${escapeHtml(clue.colour_hex || '#4f46e5')}" />
-            <input type="text" class="clue-colour-hex" data-pidx="${pIdx}" data-cidx="${cIdx}" value="${escapeHtml(clue.colour_hex || '#4f46e5')}" placeholder="#4f46e5" />
+            <input type="color" class="clue-colour-picker" data-pidx="${pIdx}" data-cidx="${cIdx}" value="${escapeHtml(clue.colour_hex || '#6366f1')}" />
+            <input type="text" class="clue-colour-hex" data-pidx="${pIdx}" data-cidx="${cIdx}" value="${escapeHtml(clue.colour_hex || '#6366f1')}" placeholder="#6366f1" />
           </div>
         </div>
       `;
@@ -370,10 +480,12 @@
 
       extraFieldHtml = `
         <div>
-          <label class="small" style="font-weight:600; display:block; margin-bottom:4px;">Media File (${clue.clue_type})</label>
+          <label class="small" style="font-weight:700; display:block; margin-bottom:4px;">
+            ${clue.clue_type === 'video' ? 'Video Upload or YouTube URL' : `Media File (${clue.clue_type})`}
+          </label>
           <div class="upload-row">
-            <input type="url" class="clue-media-url" data-pidx="${pIdx}" data-cidx="${cIdx}" value="${escapeHtml(clue.media_url)}" placeholder="Upload or paste URL..." style="flex:1; font-size:0.85rem; padding:8px 10px;" />
-            <label class="btn btn-sm btn-secondary" style="margin:0; cursor:pointer;">
+            <input type="url" class="clue-media-url" data-pidx="${pIdx}" data-cidx="${cIdx}" value="${escapeHtml(clue.media_url)}" placeholder="${clue.clue_type === 'video' ? 'YouTube URL or upload...' : 'Upload or paste URL...'}" />
+            <label class="btn btn-sm btn-secondary" style="margin:0; cursor:pointer; flex-shrink:0;">
               Upload
               <input type="file" accept="${acceptMap[clue.clue_type]}" class="file-input-hidden upload-clue-media-input" data-pidx="${pIdx}" data-cidx="${cIdx}" />
             </label>
@@ -387,33 +499,32 @@
       <div class="clue-editor-box">
         <h4>Clue ${num}</h4>
         <div>
-          <label class="small" style="font-weight:600; display:block; margin-bottom:4px;">Clue Type</label>
-          <select class="clue-type-select" data-pidx="${pIdx}" data-cidx="${cIdx}" style="padding:8px 10px; font-size:0.9rem;">
+          <label class="small" style="font-weight:700; display:block; margin-bottom:4px;">Clue Type</label>
+          <select class="clue-type-select" data-pidx="${pIdx}" data-cidx="${cIdx}">
             <option value="text" ${clue.clue_type === 'text' ? 'selected' : ''}>Text</option>
             <option value="image" ${clue.clue_type === 'image' ? 'selected' : ''}>Image</option>
             <option value="audio" ${clue.clue_type === 'audio' ? 'selected' : ''}>Audio</option>
-            <option value="video" ${clue.clue_type === 'video' ? 'selected' : ''}>Video</option>
+            <option value="video" ${clue.clue_type === 'video' ? 'selected' : ''}>Video / YouTube</option>
             <option value="colour" ${clue.clue_type === 'colour' ? 'selected' : ''}>Colour</option>
           </select>
         </div>
 
         <div>
-          <label class="small" style="font-weight:600; display:block; margin-bottom:4px;">Question Text *</label>
-          <textarea class="clue-question-input" data-pidx="${pIdx}" data-cidx="${cIdx}" rows="2" style="padding:8px 10px; font-size:0.9rem;" placeholder="e.g. Whose favourite song is this?">${escapeHtml(clue.question_text)}</textarea>
+          <label class="small" style="font-weight:700; display:block; margin-bottom:4px;">Question Text *</label>
+          <textarea class="clue-question-input" data-pidx="${pIdx}" data-cidx="${cIdx}" rows="2" placeholder="e.g. Whose favourite song is this?">${escapeHtml(clue.question_text)}</textarea>
         </div>
 
         ${extraFieldHtml}
 
         <div>
-          <label class="small" style="font-weight:600; display:block; margin-bottom:4px;">Reveal Note (optional)</label>
-          <input type="text" class="clue-note-input" data-pidx="${pIdx}" data-cidx="${cIdx}" value="${escapeHtml(clue.reveal_note)}" style="padding:8px 10px; font-size:0.85rem;" placeholder="Extra context shown on reveal" />
+          <label class="small" style="font-weight:700; display:block; margin-bottom:4px;">Reveal Note (optional)</label>
+          <input type="text" class="clue-note-input" data-pidx="${pIdx}" data-cidx="${cIdx}" value="${escapeHtml(clue.reveal_note)}" placeholder="Extra context shown on reveal" />
         </div>
       </div>
     `;
   }
 
   function bindEvents() {
-    // Sidebar quiz selection
     root.querySelectorAll('.quiz-list-item').forEach(btn => {
       btn.addEventListener('click', () => {
         state.selectedQuizId = btn.dataset.quizId;
@@ -422,19 +533,15 @@
     });
 
     const newQuizHandler = async () => {
-      const title = prompt('Enter a title for the new quiz:', 'New Team Quiz');
+      const title = prompt('Enter a title for the new quiz:', 'New Three Clues Quiz');
       if (!title || !title.trim()) return;
-      const { data, error } = await client
-        .from('quizzes')
-        .insert({ title: title.trim() })
-        .select('*')
-        .single();
-      if (error) {
-        showToast(error.message || 'Could not create quiz.', 'error');
-        return;
+      try {
+        const res = await callAdminApi({ action: 'create_quiz', title: title.trim() });
+        showToast('Quiz created!', 'success');
+        await loadQuizList(res.quiz.id);
+      } catch (err) {
+        showToast(err.message || 'Could not create quiz.', 'error');
       }
-      showToast('Quiz created!', 'success');
-      await loadQuizList(data.id);
     };
 
     const newBtn = document.getElementById('new-quiz-btn');
@@ -444,7 +551,6 @@
 
     if (!state.quiz) return;
 
-    // Quiz settings live state binding
     document.getElementById('quiz-title').addEventListener('input', e => (state.quiz.title = e.target.value));
     document.getElementById('quiz-desc').addEventListener('input', e => (state.quiz.description = e.target.value));
     document.getElementById('timer-1').addEventListener('input', e => (state.quiz.timer_clue_1 = parseInt(e.target.value, 10) || 25));
@@ -455,7 +561,6 @@
     document.getElementById('points-3').addEventListener('input', e => (state.quiz.points_clue_3 = parseInt(e.target.value, 10) || 0));
     document.getElementById('randomize-order').addEventListener('change', e => (state.quiz.randomize_order = e.target.checked));
 
-    // Add colleague
     const addPerson = () => {
       state.people.push(createEmptyPerson(state.people.length));
       render();
@@ -463,12 +568,10 @@
     document.getElementById('add-person-btn').addEventListener('click', addPerson);
     document.getElementById('add-person-bottom-btn').addEventListener('click', addPerson);
 
-    // Save & Delete quiz
     document.getElementById('save-quiz-top-btn').addEventListener('click', handleSaveQuiz);
     document.getElementById('save-quiz-bottom-btn').addEventListener('click', handleSaveQuiz);
     document.getElementById('delete-quiz-btn').addEventListener('click', handleDeleteQuiz);
 
-    // Reorder & remove people
     root.querySelectorAll('.move-up-btn').forEach(btn => {
       btn.addEventListener('click', () => {
         const i = Number(btn.dataset.idx);
@@ -493,36 +596,26 @@
       btn.addEventListener('click', () => {
         const i = Number(btn.dataset.idx);
         const person = state.people[i];
-        if (!confirm(`Remove ${person.name || 'this colleague'} from the quiz?`)) return;
+        if (!confirm(`Remove ${person.name || 'this person'} from the quiz?`)) return;
         if (person.id) state.deletedPersonIds.push(person.id);
         state.people.splice(i, 1);
         render();
       });
     });
 
-    // Person field inputs
     root.querySelectorAll('.person-name-input').forEach(el => {
-      el.addEventListener('input', () => {
-        state.people[Number(el.dataset.idx)].name = el.value;
-      });
+      el.addEventListener('input', () => (state.people[Number(el.dataset.idx)].name = el.value));
     });
     root.querySelectorAll('.person-photo-input').forEach(el => {
-      el.addEventListener('input', () => {
-        state.people[Number(el.dataset.idx)].photo_url = el.value;
-      });
+      el.addEventListener('input', () => (state.people[Number(el.dataset.idx)].photo_url = el.value));
     });
     root.querySelectorAll('.person-bio-input').forEach(el => {
-      el.addEventListener('input', () => {
-        state.people[Number(el.dataset.idx)].bio_fact = el.value;
-      });
+      el.addEventListener('input', () => (state.people[Number(el.dataset.idx)].bio_fact = el.value));
     });
 
-    // Clue field inputs
     root.querySelectorAll('.clue-type-select').forEach(el => {
       el.addEventListener('change', () => {
-        const pIdx = Number(el.dataset.pidx);
-        const cIdx = Number(el.dataset.cidx);
-        state.people[pIdx].clues[cIdx].clue_type = el.value;
+        state.people[Number(el.dataset.pidx)].clues[Number(el.dataset.cidx)].clue_type = el.value;
         render();
       });
     });
@@ -540,6 +633,7 @@
       el.addEventListener('input', () => {
         state.people[Number(el.dataset.pidx)].clues[Number(el.dataset.cidx)].media_url = el.value;
       });
+      el.addEventListener('change', () => render());
     });
     root.querySelectorAll('.clue-colour-picker').forEach(el => {
       el.addEventListener('input', () => {
@@ -562,13 +656,12 @@
       });
     });
 
-    // Storage uploads — Profile Photo
     root.querySelectorAll('.upload-photo-input').forEach(el => {
       el.addEventListener('change', async () => {
         const file = el.files && el.files[0];
         if (!file) return;
         const idx = Number(el.dataset.idx);
-        const url = await uploadFileToStorage(file, `quizzes/${state.quiz.id}/photos`);
+        const url = await uploadFileViaSignedUrl(file, `quizzes/${state.quiz.id}/photos`);
         if (url) {
           state.people[idx].photo_url = url;
           render();
@@ -577,14 +670,13 @@
       });
     });
 
-    // Storage uploads — Clue Media
     root.querySelectorAll('.upload-clue-media-input').forEach(el => {
       el.addEventListener('change', async () => {
         const file = el.files && el.files[0];
         if (!file) return;
         const pIdx = Number(el.dataset.pidx);
         const cIdx = Number(el.dataset.cidx);
-        const url = await uploadFileToStorage(file, `quizzes/${state.quiz.id}/clues`);
+        const url = await uploadFileViaSignedUrl(file, `quizzes/${state.quiz.id}/clues`);
         if (url) {
           state.people[pIdx].clues[cIdx].media_url = url;
           render();
@@ -594,8 +686,8 @@
     });
   }
 
-  async function uploadFileToStorage(file, folderPath) {
-    const maxBytes = 45 * 1024 * 1024; // Stay under Supabase free-tier 50MB file cap
+  async function uploadFileViaSignedUrl(file, folderPath) {
+    const maxBytes = 45 * 1024 * 1024;
     if (file.size > maxBytes) {
       showToast('File is too large (max 45 MB).', 'error');
       return null;
@@ -605,24 +697,28 @@
     const path = `${folderPath}/${Date.now()}_${safeName}`;
     showToast(`Uploading ${file.name}...`, 'info', 2500);
 
-    const { error } = await client.storage.from(bucket).upload(path, file, {
-      cacheControl: '3600',
-      upsert: false
-    });
+    try {
+      const signed = await callAdminApi({
+        action: 'create_upload_url',
+        bucket,
+        path
+      });
 
-    if (error) {
-      showToast(`Upload failed: ${error.message}`, 'error', 5000);
+      const { error } = await client.storage
+        .from(bucket)
+        .uploadToSignedUrl(signed.path, signed.token, file);
+
+      if (error) throw error;
+      return signed.publicUrl;
+    } catch (err) {
+      showToast(`Upload failed: ${err.message || 'Unknown error'}`, 'error', 5000);
       return null;
     }
-
-    const { data } = client.storage.from(bucket).getPublicUrl(path);
-    return data ? data.publicUrl : null;
   }
 
   async function handleSaveQuiz() {
     if (state.saving) return;
 
-    // Validate quiz & people
     if (!state.quiz.title || !state.quiz.title.trim()) {
       showToast('Quiz title is required.', 'error');
       return;
@@ -631,7 +727,7 @@
     for (let i = 0; i < state.people.length; i++) {
       const p = state.people[i];
       if (!p.name || !p.name.trim()) {
-        showToast(`Round ${i + 1}: Colleague name is required.`, 'error');
+        showToast(`Round ${i + 1}: Name is required.`, 'error');
         return;
       }
       for (let c = 0; c < 3; c++) {
@@ -651,82 +747,14 @@
     render();
 
     try {
-      // 1. Update quiz settings
-      const { error: qErr } = await client
-        .from('quizzes')
-        .update({
-          title: state.quiz.title.trim(),
-          description: (state.quiz.description || '').trim(),
-          randomize_order: !!state.quiz.randomize_order,
-          timer_clue_1: Math.max(5, Math.min(300, Number(state.quiz.timer_clue_1) || 25)),
-          timer_clue_2: Math.max(5, Math.min(300, Number(state.quiz.timer_clue_2) || 20)),
-          timer_clue_3: Math.max(5, Math.min(300, Number(state.quiz.timer_clue_3) || 15)),
-          points_clue_1: Math.max(0, Number(state.quiz.points_clue_1) || 0),
-          points_clue_2: Math.max(0, Number(state.quiz.points_clue_2) || 0),
-          points_clue_3: Math.max(0, Number(state.quiz.points_clue_3) || 0)
-        })
-        .eq('id', state.quiz.id);
-      if (qErr) throw qErr;
+      await callAdminApi({
+        action: 'save_quiz',
+        quiz: state.quiz,
+        people: state.people,
+        deleted_person_ids: state.deletedPersonIds
+      });
 
-      // 2. Delete removed people
-      if (state.deletedPersonIds.length > 0) {
-        const { error: dErr } = await client
-          .from('people')
-          .delete()
-          .in('id', state.deletedPersonIds);
-        if (dErr) throw dErr;
-        state.deletedPersonIds = [];
-      }
-
-      // 3. Upsert people & their 3 clues
-      for (let i = 0; i < state.people.length; i++) {
-        const p = state.people[i];
-        let personId = p.id;
-
-        if (personId) {
-          const { error: pErr } = await client
-            .from('people')
-            .update({
-              name: p.name.trim(),
-              photo_url: p.photo_url.trim() || null,
-              bio_fact: (p.bio_fact || '').trim(),
-              sort_order: i
-            })
-            .eq('id', personId);
-          if (pErr) throw pErr;
-        } else {
-          const { data: inserted, error: pErr } = await client
-            .from('people')
-            .insert({
-              quiz_id: state.quiz.id,
-              name: p.name.trim(),
-              photo_url: p.photo_url.trim() || null,
-              bio_fact: (p.bio_fact || '').trim(),
-              sort_order: i
-            })
-            .select('id')
-            .single();
-          if (pErr) throw pErr;
-          personId = inserted.id;
-          p.id = personId;
-        }
-
-        const cluePayloads = p.clues.map((clue, cIdx) => ({
-          person_id: personId,
-          clue_number: cIdx + 1,
-          clue_type: clue.clue_type,
-          question_text: clue.question_text.trim(),
-          media_url: ['image', 'audio', 'video'].includes(clue.clue_type) ? clue.media_url.trim() || null : null,
-          colour_hex: clue.clue_type === 'colour' ? clue.colour_hex.trim() || '#4f46e5' : null,
-          reveal_note: (clue.reveal_note || '').trim()
-        }));
-
-        const { error: cErr } = await client
-          .from('clues')
-          .upsert(cluePayloads, { onConflict: 'person_id,clue_number' });
-        if (cErr) throw cErr;
-      }
-
+      state.deletedPersonIds = [];
       showToast('Quiz saved successfully!', 'success');
       await loadQuizList(state.quiz.id);
     } catch (err) {
@@ -740,19 +768,18 @@
 
   async function handleDeleteQuiz() {
     if (!state.quiz) return;
-    if (!confirm(`Delete "${state.quiz.title}" and all of its colleagues, clues, and past sessions? This cannot be undone.`)) {
+    if (!confirm(`Delete "${state.quiz.title}" and all of its people, clues, and past sessions? This cannot be undone.`)) {
       return;
     }
 
-    const { error } = await client.from('quizzes').delete().eq('id', state.quiz.id);
-    if (error) {
-      showToast(error.message || 'Could not delete quiz.', 'error');
-      return;
+    try {
+      await callAdminApi({ action: 'delete_quiz', quiz_id: state.quiz.id });
+      showToast('Quiz deleted.', 'info');
+      state.selectedQuizId = null;
+      await loadQuizList();
+    } catch (err) {
+      showToast(err.message || 'Could not delete quiz.', 'error');
     }
-
-    showToast('Quiz deleted.', 'info');
-    state.selectedQuizId = null;
-    await loadQuizList();
   }
 
   init();
