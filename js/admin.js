@@ -4,7 +4,7 @@
  */
 (function () {
   const { client, bucket } = window.AppSupabase;
-  const { escapeHtml, showToast, checkConfigOrWarn } = window.AppUtils;
+  const { escapeHtml, getYouTubeEmbedUrl, showToast, checkConfigOrWarn } = window.AppUtils;
 
   const root = document.getElementById('admin-root');
 
@@ -359,7 +359,12 @@
         } else if (clue.clue_type === 'audio') {
           previewHtml = `<div class="media-preview"><audio controls src="${escapeHtml(clue.media_url)}"></audio></div>`;
         } else if (clue.clue_type === 'video') {
-          previewHtml = `<div class="media-preview"><video controls src="${escapeHtml(clue.media_url)}"></video></div>`;
+          const ytUrl = getYouTubeEmbedUrl(clue.media_url);
+          if (ytUrl) {
+            previewHtml = `<div class="media-preview"><iframe src="${escapeHtml(ytUrl)}" title="YouTube preview" style="width:100%; aspect-ratio:16/9; border:0; border-radius:8px;" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe></div>`;
+          } else {
+            previewHtml = `<div class="media-preview"><video controls src="${escapeHtml(clue.media_url)}"></video></div>`;
+          }
         }
       }
 

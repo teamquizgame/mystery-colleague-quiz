@@ -11,6 +11,7 @@
     formatSeconds,
     formatPlural,
     getContrastTextColor,
+    getYouTubeEmbedUrl,
     getPlayUrl,
     showToast,
     checkConfigOrWarn,
@@ -506,6 +507,21 @@
       `;
     }
     if (clue.clue_type === 'video' && clue.media_url) {
+      const ytUrl = getYouTubeEmbedUrl(clue.media_url);
+      if (ytUrl) {
+        return `
+          <div class="clue-media-wrap">
+            <iframe
+              class="clue-media-video"
+              src="${escapeHtml(ytUrl)}"
+              title="YouTube video clue"
+              style="aspect-ratio:16/9; border:0;"
+              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+              allowfullscreen
+            ></iframe>
+          </div>
+        `;
+      }
       return `
         <div class="clue-media-wrap">
           <video class="clue-media-video" controls playsinline preload="auto" src="${escapeHtml(clue.media_url)}"></video>

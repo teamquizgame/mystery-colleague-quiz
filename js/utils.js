@@ -332,8 +332,56 @@ window.AppUtils = (function () {
     };
   }
 
+
+  function getYouTubeEmbedUrl(rawUrl) {
+    if (!rawUrl || typeof rawUrl !== 'string') return null;
+    try {
+      const url = new URL(rawUrl.trim());
+      const host = url.hostname.replace(/^www\./, '').replace(/^m\./, '');
+      let videoId = null;
+
+      if (host === 'youtu.be') {
+        videoId = url.pathname.slice(1).split('/')[0];
+      } else if (host === 'youtube.com' || host === 'youtube-nocookie.com') {
+        if (url.pathname === '/watch') {
+          videoId = url.searchParams.get('v');
+        } else if (url.pathname.startsWith('/embed/')) {
+          videoId = url.pathname.split('/embed/')[1].split('/')[0];
+        } else if (url.pathname.startsWith('/shorts/')) {
+          videoId = url.pathname.split('/shorts/')[1].split('/')[0];
+        }
+      }
+
+      if (!videoId || !/^[a-zA-Z0-9_-]{6,20}$/.test(videoId)) return null;
+
+      let startSec = 0;
+      const tParam = url.searchParams.get('t') || url.searchParams.get('start');
+      if (tParam) {
+        if (/^\d+$/.test(tParam)) {
+          startSec = parseInt(tParam, 10);
+        } else {
+          const m = tParam.match(/(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s)?/i);
+          if (m) {
+            startSec =
+              (parseInt(m[1] || '0', 10) * 3600) +
+              (parseInt(m[2] || '0', 10) * 60) +
+              parseInt(m[3] || '0', 10);
+          }
+        }
+      }
+
+      const embed = new URL(`https://www.youtube.com/embed/${videoId}`);
+      embed.searchParams.set('rel', '0');
+      if (startSec > 0) embed.searchParams.set('start', String(startSec));
+      return embed.toString();
+    } catch {
+      return null;
+    }
+  }
+
   return {
     generateJoinCode,
+    getYouTubeEmbedUrl,
     escapeHtml,
     shuffleArray,
     sortPeopleAlphabetically,
