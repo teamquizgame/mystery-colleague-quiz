@@ -1,39 +1,45 @@
 /* ============================================================================
-   Mystery Colleague Quiz — Mobile-First Player Interface
-   Intentionally minimal, high-contrast, thumb-friendly
+   Three Clues — Mobile-First Player Controller (/play.html)
+   Minimal, tactile, dark-studio aesthetic built for phones & laptops
    ============================================================================ */
 
 body.play-body {
   min-height: 100dvh;
   display: flex;
   flex-direction: column;
-  background: linear-gradient(180deg, #eef2ff 0%, #f4f6fb 38%);
 }
 
 .play-topbar {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 10px;
   padding: 14px 18px;
-  background: rgba(255, 255, 255, 0.85);
-  backdrop-filter: blur(8px);
-  border-bottom: 1px solid var(--border);
+  background: rgba(11, 16, 32, 0.8);
+  backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--studio-border);
 }
 
 .play-brand {
-  font-weight: 800;
-  font-size: 1rem;
-  letter-spacing: -0.02em;
-  color: var(--text);
+  font-size: 1.05rem;
+  color: #ffffff;
 }
 
 .play-identity {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 0.875rem;
-  font-weight: 600;
-  color: var(--text-muted);
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: #e2e8f0;
+  min-width: 0;
+}
+
+.play-identity #identity-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 130px;
 }
 
 .play-main {
@@ -48,52 +54,84 @@ body.play-body {
   width: 100%;
   max-width: 440px;
   padding: 28px 22px;
-  box-shadow: var(--shadow-md);
+  background: rgba(19, 27, 49, 0.92);
+  border: 1px solid var(--studio-border-strong);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-lg);
+  color: var(--studio-text);
+  backdrop-filter: blur(12px);
+}
+
+.play-card .field label {
+  color: #cbd5e1;
+}
+
+.play-card input[type="text"],
+.play-card select {
+  background: #0b1020;
+  color: #ffffff;
+  border-color: rgba(148, 163, 184, 0.35);
+}
+
+.play-card select option {
+  background: #0f172a;
+  color: #ffffff;
+}
+
+.play-card input:focus,
+.play-card select:focus {
+  border-color: #818cf8;
+  box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.3);
+}
+
+.play-card .muted {
+  color: var(--studio-muted);
 }
 
 .play-title {
-  font-size: 1.5rem;
+  font-size: 1.65rem;
   font-weight: 800;
-  letter-spacing: -0.02em;
   margin-bottom: 8px;
   text-align: center;
+  color: #ffffff;
 }
 
 .play-subtitle {
-  color: var(--text-muted);
+  color: var(--studio-muted);
   text-align: center;
   font-size: 0.95rem;
   margin-bottom: 22px;
 }
 
-/* Join Form */
+/* Join Code Input */
 .code-input {
   text-transform: uppercase;
-  font-family: var(--font-mono);
-  font-size: 1.35rem !important;
-  font-weight: 700;
-  letter-spacing: 0.16em;
+  font-family: var(--font-mono) !important;
+  font-size: 1.45rem !important;
+  font-weight: 800;
+  letter-spacing: 0.2em;
   text-align: center;
+  color: #a5b4fc !important;
 }
 
 .form-error {
-  background: var(--danger-bg);
-  color: var(--danger);
-  border: 1px solid var(--danger-border);
-  padding: 10px 14px;
+  background: rgba(239, 68, 68, 0.16);
+  color: #fecaca;
+  border: 1px solid rgba(239, 68, 68, 0.45);
+  padding: 11px 14px;
   border-radius: var(--radius-sm);
   font-size: 0.9rem;
   font-weight: 600;
   margin-bottom: 16px;
 }
 
-/* Question Controller Screen */
+/* Round & Clue Stepper */
 .round-meta {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  margin-bottom: 20px;
+  margin-bottom: 18px;
 }
 
 .clue-pills {
@@ -102,116 +140,126 @@ body.play-body {
 }
 
 .clue-pill {
-  width: 30px;
-  height: 8px;
+  width: 32px;
+  height: 9px;
   border-radius: var(--radius-full);
-  background: var(--border);
-  transition: background-color 0.2s ease;
+  background: rgba(148, 163, 184, 0.25);
+  transition: background-color 0.25s ease, box-shadow 0.25s ease;
 }
 
 .clue-pill.active {
-  background: var(--primary);
+  background: #22d3ee;
+  box-shadow: 0 0 10px rgba(34, 211, 238, 0.7);
 }
 
 .clue-pill.past {
-  background: #a5b4fc;
+  background: #6366f1;
 }
 
+/* Timer Progress Bar */
 .player-timer-bar {
   width: 100%;
-  height: 8px;
+  height: 10px;
   border-radius: var(--radius-full);
-  background: var(--border);
+  background: rgba(148, 163, 184, 0.2);
   overflow: hidden;
-  margin-bottom: 20px;
+  margin-bottom: 22px;
 }
 
 .player-timer-fill {
   height: 100%;
   width: 100%;
-  background: var(--primary);
+  background: linear-gradient(90deg, #6366f1, #22d3ee);
   border-radius: var(--radius-full);
-  transition: width 0.2s linear, background-color 0.25s ease;
+  transition: width 0.2s linear, background 0.25s ease;
 }
 
 .player-timer-fill.warning {
-  background: #d97706;
+  background: linear-gradient(90deg, #f59e0b, #fbbf24);
 }
 
 .player-timer-fill.danger {
-  background: #dc2626;
+  background: linear-gradient(90deg, #dc2626, #f87171);
 }
 
 .player-select {
-  font-size: 1.1rem !important;
+  font-size: 1.08rem !important;
   padding: 15px 14px !important;
   margin-bottom: 18px;
+  border-radius: var(--radius-md) !important;
 }
 
 .play-submit-btn {
-  font-size: 1.1rem;
+  font-size: 1.12rem;
   padding: 16px 20px;
 }
 
-/* Status / Feedback States */
+/* Status / Feedback Panels */
 .status-box {
   text-align: center;
-  padding: 20px 12px;
-  border-radius: var(--radius-md);
+  padding: 26px 16px;
+  border-radius: var(--radius-lg);
 }
 
 .status-icon {
-  width: 64px;
-  height: 64px;
-  border-radius: var(--radius-full);
+  width: 68px;
+  height: 68px;
+  border-radius: 50%;
   margin: 0 auto 16px;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 1.85rem;
+  font-size: 2rem;
   font-weight: 800;
 }
 
+.status-waiting {
+  background: rgba(99, 102, 241, 0.12);
+  border: 1.5px solid rgba(129, 140, 248, 0.35);
+}
+
 .status-waiting .status-icon {
-  background: var(--primary-soft);
-  color: var(--primary);
+  background: rgba(99, 102, 241, 0.25);
+  color: #a5b4fc;
 }
 
 .status-correct {
-  background: var(--success-bg);
-  border: 1.5px solid var(--success-border);
-  color: #14532d;
+  background: rgba(22, 163, 74, 0.18);
+  border: 1.5px solid rgba(74, 222, 128, 0.55);
+  color: #dcfce7;
 }
 
 .status-correct .status-icon {
-  background: #15803d;
+  background: #16a34a;
   color: #ffffff;
+  box-shadow: 0 0 24px rgba(34, 197, 94, 0.55);
 }
 
 .status-incorrect {
-  background: var(--danger-bg);
-  border: 1.5px solid var(--danger-border);
-  color: #7f1d1d;
+  background: rgba(239, 68, 68, 0.16);
+  border: 1.5px solid rgba(248, 113, 113, 0.5);
+  color: #fee2e2;
 }
 
 .status-incorrect .status-icon {
-  background: #b91c1c;
+  background: #dc2626;
   color: #ffffff;
 }
 
 .status-neutral {
-  background: var(--surface-subtle);
-  border: 1.5px solid var(--border-strong);
-  color: var(--text);
+  background: rgba(148, 163, 184, 0.12);
+  border: 1.5px solid rgba(148, 163, 184, 0.3);
+  color: #f1f5f9;
 }
 
 .status-neutral .status-icon {
-  background: #e2e8f0;
-  color: #334155;
+  background: rgba(148, 163, 184, 0.24);
+  color: #e2e8f0;
 }
 
 .status-heading {
-  font-size: 1.35rem;
+  font-family: var(--font-display);
+  font-size: 1.4rem;
   font-weight: 800;
   margin-bottom: 8px;
 }
@@ -220,6 +268,7 @@ body.play-body {
   font-size: 1rem;
   margin-bottom: 0;
   line-height: 1.5;
+  opacity: 0.92;
 }
 
 .pulse-dot {
@@ -227,23 +276,29 @@ body.play-body {
   width: 10px;
   height: 10px;
   border-radius: 50%;
-  background: var(--primary);
+  background: #22d3ee;
   margin-right: 8px;
   animation: pulse 1.4s infinite ease-in-out;
 }
 
 @keyframes pulse {
   0%, 100% { opacity: 0.35; transform: scale(0.85); }
-  50% { opacity: 1; transform: scale(1.15); }
+  50% { opacity: 1; transform: scale(1.2); }
 }
 
 .leave-link {
   display: block;
-  margin: 18px auto 0;
+  margin: 20px auto 0;
   background: none;
   border: none;
-  color: var(--text-light);
-  font-size: 0.85rem;
+  color: #94a3b8;
+  font-size: 0.86rem;
   cursor: pointer;
   text-decoration: underline;
+}
+
+@media (max-width: 400px) {
+  .play-card {
+    padding: 22px 16px;
+  }
 }
