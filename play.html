@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <title>Play — Mystery Colleague Quiz</title>
+  <link rel="stylesheet" href="css/base.css" />
+  <link rel="stylesheet" href="css/play.css" />
+</head>
+<body class="play-body">
+  <header class="play-topbar">
+    <div class="play-brand">Mystery Colleague</div>
+    <div id="play-identity" class="play-identity hidden">
+      <span id="identity-name"></span>
+      <span id="identity-code" class="badge badge-primary"></span>
+    </div>
+  </header>
+
+  <main class="play-main">
+    <div id="play-root" class="card play-card animate-in">
+      <p class="muted" style="text-align:center; margin:0;">Loading...</p>
+    </div>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="js/config.js"></script>
+  <script src="js/supabase-client.js"></script>
+  <script src="js/utils.js"></script>
+  <script src="js/play.js"></script>
+</body>
+</html>

@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Host — Mystery Colleague Quiz</title>
+  <link rel="stylesheet" href="css/base.css" />
+  <link rel="stylesheet" href="css/host.css" />
+</head>
+<body class="host-body">
+  <header class="host-topbar">
+    <div class="host-brand">
+      <a href="index.html" style="color:inherit; text-decoration:none;">Mystery Colleague</a>
+      <span class="badge badge-primary">Host</span>
+    </div>
+    <div id="host-topbar-meta" class="host-topbar-meta">
+      <a href="admin.html" class="btn btn-sm btn-secondary" style="background:#1e293b; color:#e2e8f0; border-color:#334155;">Manage Quizzes</a>
+    </div>
+  </header>
+
+  <main id="host-stage" class="host-stage">
+    <div class="card setup-card">
+      <p class="muted" style="margin:0;">Loading host console...</p>
+    </div>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+  <script src="js/config.js"></script>
+  <script src="js/supabase-client.js"></script>
+  <script src="js/utils.js"></script>
+  <script src="js/host.js"></script>
+</body>
+</html>

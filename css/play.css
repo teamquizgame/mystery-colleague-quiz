@@ -1,0 +1,249 @@
+/* ============================================================================
+   Mystery Colleague Quiz — Mobile-First Player Interface
+   Intentionally minimal, high-contrast, thumb-friendly
+   ============================================================================ */
+
+body.play-body {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  background: linear-gradient(180deg, #eef2ff 0%, #f4f6fb 38%);
+}
+
+.play-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 18px;
+  background: rgba(255, 255, 255, 0.85);
+  backdrop-filter: blur(8px);
+  border-bottom: 1px solid var(--border);
+}
+
+.play-brand {
+  font-weight: 800;
+  font-size: 1rem;
+  letter-spacing: -0.02em;
+  color: var(--text);
+}
+
+.play-identity {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.play-main {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px 16px 32px;
+}
+
+.play-card {
+  width: 100%;
+  max-width: 440px;
+  padding: 28px 22px;
+  box-shadow: var(--shadow-md);
+}
+
+.play-title {
+  font-size: 1.5rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  margin-bottom: 8px;
+  text-align: center;
+}
+
+.play-subtitle {
+  color: var(--text-muted);
+  text-align: center;
+  font-size: 0.95rem;
+  margin-bottom: 22px;
+}
+
+/* Join Form */
+.code-input {
+  text-transform: uppercase;
+  font-family: var(--font-mono);
+  font-size: 1.35rem !important;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-align: center;
+}
+
+.form-error {
+  background: var(--danger-bg);
+  color: var(--danger);
+  border: 1px solid var(--danger-border);
+  padding: 10px 14px;
+  border-radius: var(--radius-sm);
+  font-size: 0.9rem;
+  font-weight: 600;
+  margin-bottom: 16px;
+}
+
+/* Question Controller Screen */
+.round-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 20px;
+}
+
+.clue-pills {
+  display: flex;
+  gap: 6px;
+}
+
+.clue-pill {
+  width: 30px;
+  height: 8px;
+  border-radius: var(--radius-full);
+  background: var(--border);
+  transition: background-color 0.2s ease;
+}
+
+.clue-pill.active {
+  background: var(--primary);
+}
+
+.clue-pill.past {
+  background: #a5b4fc;
+}
+
+.player-timer-bar {
+  width: 100%;
+  height: 8px;
+  border-radius: var(--radius-full);
+  background: var(--border);
+  overflow: hidden;
+  margin-bottom: 20px;
+}
+
+.player-timer-fill {
+  height: 100%;
+  width: 100%;
+  background: var(--primary);
+  border-radius: var(--radius-full);
+  transition: width 0.2s linear, background-color 0.25s ease;
+}
+
+.player-timer-fill.warning {
+  background: #d97706;
+}
+
+.player-timer-fill.danger {
+  background: #dc2626;
+}
+
+.player-select {
+  font-size: 1.1rem !important;
+  padding: 15px 14px !important;
+  margin-bottom: 18px;
+}
+
+.play-submit-btn {
+  font-size: 1.1rem;
+  padding: 16px 20px;
+}
+
+/* Status / Feedback States */
+.status-box {
+  text-align: center;
+  padding: 20px 12px;
+  border-radius: var(--radius-md);
+}
+
+.status-icon {
+  width: 64px;
+  height: 64px;
+  border-radius: var(--radius-full);
+  margin: 0 auto 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.85rem;
+  font-weight: 800;
+}
+
+.status-waiting .status-icon {
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+
+.status-correct {
+  background: var(--success-bg);
+  border: 1.5px solid var(--success-border);
+  color: #14532d;
+}
+
+.status-correct .status-icon {
+  background: #15803d;
+  color: #ffffff;
+}
+
+.status-incorrect {
+  background: var(--danger-bg);
+  border: 1.5px solid var(--danger-border);
+  color: #7f1d1d;
+}
+
+.status-incorrect .status-icon {
+  background: #b91c1c;
+  color: #ffffff;
+}
+
+.status-neutral {
+  background: var(--surface-subtle);
+  border: 1.5px solid var(--border-strong);
+  color: var(--text);
+}
+
+.status-neutral .status-icon {
+  background: #e2e8f0;
+  color: #334155;
+}
+
+.status-heading {
+  font-size: 1.35rem;
+  font-weight: 800;
+  margin-bottom: 8px;
+}
+
+.status-text {
+  font-size: 1rem;
+  margin-bottom: 0;
+  line-height: 1.5;
+}
+
+.pulse-dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--primary);
+  margin-right: 8px;
+  animation: pulse 1.4s infinite ease-in-out;
+}
+
+@keyframes pulse {
+  0%, 100% { opacity: 0.35; transform: scale(0.85); }
+  50% { opacity: 1; transform: scale(1.15); }
+}
+
+.leave-link {
+  display: block;
+  margin: 18px auto 0;
+  background: none;
+  border: none;
+  color: var(--text-light);
+  font-size: 0.85rem;
+  cursor: pointer;
+  text-decoration: underline;
+}
