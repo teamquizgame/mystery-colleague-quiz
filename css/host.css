@@ -439,35 +439,36 @@ body.host-body {
 .reveal-hero {
   display: flex;
   align-items: center;
-  gap: 24px;
-  margin-bottom: 26px;
+  gap: 32px;
+  margin-bottom: 28px;
   flex-wrap: wrap;
 }
 
 .reveal-photo {
-  width: 144px;
-  height: 144px;
+  width: clamp(220px, 24vw, 300px);
+  height: clamp(270px, 30vw, 360px);
   border-radius: var(--radius-lg);
   object-fit: cover;
+  object-position: top center;
   border: 4px solid #6366f1;
-  box-shadow: 0 0 30px var(--primary-glow);
+  box-shadow: 0 0 38px var(--primary-glow);
   flex-shrink: 0;
 }
 
 .reveal-avatar-fallback {
-  width: 144px;
-  height: 144px;
+  width: clamp(220px, 24vw, 300px);
+  height: clamp(270px, 30vw, 360px);
   border-radius: var(--radius-lg);
   background: linear-gradient(135deg, #6366f1, #06b6d4);
   display: flex;
   align-items: center;
   justify-content: center;
   font-family: var(--font-display);
-  font-size: 3.4rem;
+  font-size: clamp(4.5rem, 7vw, 6.2rem);
   font-weight: 800;
   color: #ffffff;
   flex-shrink: 0;
-  box-shadow: 0 0 30px var(--primary-glow);
+  box-shadow: 0 0 38px var(--primary-glow);
 }
 
 .reveal-name {
@@ -697,6 +698,10 @@ body.host-body {
   .lobby-grid,
   .reveal-grid {
     grid-template-columns: minmax(0, 1fr);
+  }
+  .reveal-hero {
+    justify-content: center;
+    text-align: center;
   }
   .host-topbar {
     padding: 12px 16px;
